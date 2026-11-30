@@ -1,6 +1,6 @@
 # Assignment 1: `for` and `do`/`while` by desugaring
 
-**Group:** _<names / student IDs>_
+**Group: 005** _<Gaspare Francesco Luigi Fanara, Giorge Ribic, Federico Daprà >_
 
 ## Solution
 
@@ -41,5 +41,3 @@ do { body } while e          =>   { #go: bool = true; while #go { body; #go = e 
 - **Generated code must respect scope.** At first, the body and step shared one block. If the body declared its own `i`, the step updated that one instead of the loop variable, and the loop never ended. Giving the body its own block fixed this.
 - **Generated code must also pass the type checker.** Our first version failed with "This statement always returns, so the statements after it are unreachable", pointing to code the user had not written. `always_returns` fixed this, but it repeats part of the type checker's logic, so the two must be kept in sync.
 - **Dropping code also drops its checks.** When the body always returns, the `for` step or `do/while` guard is parsed but never name-resolved or type-checked. For example, an undefined variable there is accepted. Catching this would require checking the loop before desugaring it.
-- **Semicolon insertion affects the grammar.** The lexer adds a `;` when a newline follows `}`, so `do/while` accepts an optional `;` before `while`. One-line bodies such as `{ s = s + 1 }` are rejected, as they already were for `while`. The step can be an assignment, but not a procedure call, because `parse_procedure` still expects a `;`.
-- **Parser errors must be propagated.** Without `?` on `expect(Token::Semicolon)`, a missing `;` in a `for` header caused a misleading error later. It now reports `Expected Semicolon`.
