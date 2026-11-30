@@ -705,16 +705,13 @@ pub fn parse_assignment_no_semi(&mut self) -> PResult<Statement> {
         self.expect(Token::Semicolon)?;
         let assignment = self.parse_assignment_no_semi()?;
         let block = self.parse_statement()?;
-        let mut stmts =vec![];
-        if !always_returns(&block) {
-             stmts = vec![block,assignment];
-        }
-        else{
-             stmts=vec![block];
-        }
-
-        let while_body=Box::new(Statement{kind:StatementKind::Compound(Block{stmts:stmts}),span:span_key.clone()});
-        
+        let stmts = if always_returns(&block) {
+            vec![block]
+        } else {
+            vec![block, assignment]
+        };
+        let while_body = Box::new(Statement { kind: StatementKind::Compound(Block { stmts }), span: span_key.clone() });
+                
         let while_statement = StatementKind::While{guard:guard,body:while_body};
         let stmts=vec![i_decl,Statement{kind:while_statement,span:span_key.clone()}];
         let kind=StatementKind::Compound(Block{stmts:stmts});

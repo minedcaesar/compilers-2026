@@ -4,49 +4,42 @@
 
 ## Solution
 
-We added both loops **in the front end only**, turning them into constructs Eta already has: `while`, blocks, local declarations and assignments. Name resolution, type checking, WTAC generation, the optimiser and codegen are **unchanged**. They only ever see an AST that has no `for` or `do`.
+The parser rewrites both loops into constructs Eta already has (`while`, blocks, declarations, assignments). The AST has no new nodes, and name resolution, type checking, WTAC generation, the optimiser and codegen are unchanged.
 
 | File | Change |
 |---|---|
-| `rwetac/src/token.rs` | Two new keyword tokens: `Token::Do` (`"do"`) and `Token::For` (`"for"`). |
-| `rwetac/src/parser.rs` | `parse_statement` sends `do` to `parse_do_while` and `for` to `parse_for`. Added `parse_assignment_no_semi`, a copy of the assignment/declaration branch of `parse_statement` that does not expect a trailing `;`, so it can parse the step clause of `for`, which is followed by `{`. |
-
-**`for`.** `for init; guard; step body` is rewritten to
+| `rwetac/src/token.rs` | New keyword tokens `Do` and `For`. |
+| `rwetac/src/parser.rs` | `parse_statement` calls the new `parse_for` and `parse_do_while`. `parse_assignment_no_semi` parses the `for` step, which is followed by `{` instead of `;`. `always_returns` checks whether a statement returns on every path. |
 
 ```
-{ init; while guard { body; step } }
+for init; guard; step body   =>   { init; while guard { body; step } }
+do { body } while e          =>   { #go: bool = true; while #go { body; #go = e } }
 ```
 
-The outer block keeps the loop variable local to the loop. So `for i: int = ...` can be written twice in a row, and the variable can't leak or clash with an `i` declared after the loop. The init clause goes through the normal `parse_statement`, so it can also be a plain assignment to a variable that already exists (`for k = 10; ...`). The body is still its own block inside the `while`, so variables declared in the body are not visible to `step`.
+**`for`.** The outer block keeps the loop variable local. The body stays in its own nested block, so the step cannot see variables declared there. `init` can declare a variable or assign to an existing one.
 
-**`do`/`while`.** `do { body } while e` is rewritten to
+**`do`/`while`.** The `#go` flag makes the body run before the guard is first checked. User identifiers cannot contain `#`, so the name cannot clash with user code. With nested loops, the inner `#go` shadows the outer one only inside the inner loop's block. `#go = e` is in the same block as the body's statements, so the guard can use variables declared in the body.
 
-```
-{ #go: bool = true; while #go { body; #go = e } }
-```
-
-The hidden flag makes the body run once before the guard is checked. Its name starts with `#`, which the lexer never produces in an identifier, so it can't collide with a user variable. Each `do` gets its own outer block, so nested `do/while` loops each have their own `#go` and don't shadow each other. `e` is evaluated at the end of the body block, so the guard can use variables declared in the body, e.g. `r` in `04_do_while_gcd.eta`. The `;` that the lexer inserts after the closing `}` (when `while` is on the next line) is consumed if present. Since `(e)` is just a parenthesised expression, both `while (e)` and `while e` work.
-
-The synthesised nodes reuse the span of the `for`/`do` keyword, so errors raised later, in the type checker for example, point at the loop.
+**Bodies that always return.** Eta rejects any statement that follows one that always returns. Adding `step` or `#go = e` after such a body would therefore make a valid program fail to type check. `always_returns` accepts a `return`, a block whose last statement always returns, or an `if`/`else` where both branches do. In these cases we leave out the added statement, which could never run. If only some paths return, we keep it. Like Eta's own `while`, a loop does not count as always returning, so a function that returns a value still needs a `return` after it.
 
 ## Examples (`a1/examples/`)
 
-Each file has an `// EXPECT:` header in the format of `runtime/tests/integration_tests/`. All six give the expected result with and without `--opt` (`a1/run_examples.sh`), and the existing test suite still passes.
+`a1/run_examples.sh` compiles and runs each program with and without `--opt`, and compares the result with its `// EXPECT:` line. All six pass, and so does the existing test suite.
 
 | Program | Shows | Result |
 |---|---|---|
 | `01_for_sum` | basic `for` | 5050 |
-| `02_do_while_digits` | body runs at least once (`digits(0) = 1`) | 51 |
-| `03_for_bubble_sort` | nested `for` over an array, inner bound depends on outer variable | 12345 |
-| `04_do_while_gcd` | guard reads a variable declared in the body | 6 |
-| `05_nested_mixed` | `for`/`do` mixed and nested, two nested `do/while`s | 4 |
-| `06_scoping` | reusing `i`, init that is an assignment, zero-iteration `for`, `do … while (false)` | 81 |
+| `02_do_while_digits` | body runs at least once | 51 |
+| `03_for_bubble_sort` | nested `for` loops over an array | 12345 |
+| `04_do_while_gcd` | guard uses a variable declared in the body | 6 |
+| `05_nested_mixed` | `for` calling a function that uses `do/while`; nested `do/while` | 4 |
+| `06_scoping_return` | reusing `i`, assignment as `init`, zero-iteration `for`, `while (false)`, `for` and `do/while` bodies that always return | 2781 |
 
 ## Lessons learned
 
-- **Desugaring is cheap.** About 170 lines in the parser gave two new loops that work with every later phase, including the optimisation passes, without touching them.
-- **Scope is the subtle part.** Our first `for` rewrite put the declaration of `i` directly into the enclosing block, so two loops using `i` in the same function failed as a redeclaration. Wrapping everything in a fresh block fixed it.
-- **Fresh names need a namespace the user can't reach.** A name like `go` could clash with user code. Using a character the lexer rejects (`#`) makes the hidden variable safe for free.
-- **Automatic semicolon insertion matters.** The lexer inserts `;` after `}` before a newline, so the parser has to accept an optional `;` between `}` and `while`. It also explains why a one-line body such as `{ s = s + 1 }` is rejected: that is an existing limitation that plain `while` has too, not something we introduced.
-- **Errors must be propagated.** At first `parse_for` called `expect(Token::Semicolon)` without `?`. The result was dropped, so a missing `;` in the header gave a confusing error later on (`Unexpected Token Equal`). With `?` it now reports `Expected Semicolon` at the right place.
-- **Desugaring depends on the rest of the language.** The `for` rewrite is correct only because Eta has no `continue`. With `continue`, the step would be skipped. A `break`/`continue` extension would need a real loop node or labelled jumps.
+- **Desugaring reuses the rest of the compiler.** Both loops work with every later phase, including the optimiser, without changing any of them.
+- **Generated code must respect scope.** At first, the body and step shared one block. If the body declared its own `i`, the step updated that one instead of the loop variable, and the loop never ended. Giving the body its own block fixed this.
+- **Generated code must also pass the type checker.** Our first version failed with "This statement always returns, so the statements after it are unreachable", pointing to code the user had not written. `always_returns` fixed this, but it repeats part of the type checker's logic, so the two must be kept in sync.
+- **Dropping code also drops its checks.** When the body always returns, the `for` step or `do/while` guard is parsed but never name-resolved or type-checked. For example, an undefined variable there is accepted. Catching this would require checking the loop before desugaring it.
+- **Semicolon insertion affects the grammar.** The lexer adds a `;` when a newline follows `}`, so `do/while` accepts an optional `;` before `while`. One-line bodies such as `{ s = s + 1 }` are rejected, as they already were for `while`. The step can be an assignment, but not a procedure call, because `parse_procedure` still expects a `;`.
+- **Parser errors must be propagated.** Without `?` on `expect(Token::Semicolon)`, a missing `;` in a `for` header caused a misleading error later. It now reports `Expected Semicolon`.
