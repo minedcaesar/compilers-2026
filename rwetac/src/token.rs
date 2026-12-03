@@ -140,6 +140,7 @@ pub enum Token {
     Newline,
     #[end]
     Eof,
+    Error
 }
 
 impl fmt::Display for Token {

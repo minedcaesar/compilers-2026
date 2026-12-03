@@ -63,6 +63,7 @@ pub enum ExpressionKind {
     Subscript(Box<Expression>, Box<Expression>),
     /// Field access on a record (e.g. `p.x`).
     Dot(Box<Expression>, String),
+    
 }
 
 /// An expression node with source span information.
@@ -150,6 +151,7 @@ pub enum StatementKind {
 
     /// A procedure call (function call used as a statement, result discarded).
     Procedure { name: String, args: Vec<Expression> },
+    Error
 }
 
 /// A statement node with source span information.

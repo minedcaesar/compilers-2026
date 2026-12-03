@@ -43,6 +43,7 @@ impl WtacGen {
             } => self.gen_if(guard, then_br, else_br),
             ast::StatementKind::While { guard, body } => self.gen_while(guard, body),
             ast::StatementKind::Procedure { name, args } => self.gen_procedure_call(name, args),
+            ast::StatementKind::Error => unreachable!("Error statements should stop compilation before WTAC generation"),
         }
     }
 

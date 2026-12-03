@@ -10,10 +10,11 @@
 //! token of lookahead is needed to distinguish function declarations from globals
 //! at the top level (e.g. `foo(` vs `foo:`).
 
-use core::panic;
 use std::fmt;
 
+use crate::diagnostics::{self, Diagnostic};
 use crate::lexer::Lexer;
+use crate::parser::ParserError::{InvalidExpression, UnexpectedToken};
 use crate::types::Type;
 use crate::util::Merge;
 use crate::{ast::*, token::Token};
@@ -101,6 +102,7 @@ fn always_returns(s: &Statement) -> bool {
 pub struct Parser<'a> {
     lexer: PeekMoreIterator<Lexer<'a>>,
     input_length: usize,
+    errors: Vec<Diagnostic>,
 }
 
 impl<'a> Parser<'a> {
@@ -110,6 +112,7 @@ impl<'a> Parser<'a> {
         Parser {
             lexer: lexer.peekmore(),
             input_length: len,
+            errors:vec![]
         }
     }
 
@@ -119,14 +122,21 @@ impl<'a> Parser<'a> {
     }
 
     /// Consumes and returns the next token and its span.
-    ///
-    /// # Panics
-    ///
-    /// Panics if called at EOF.
+
     fn consume(&mut self) -> (Token, Span) {
-        match self.lexer.next() {
+        let ( tok,span) =match self.lexer.next() {
             Some(s_tok) => s_tok.unwrap(),
-            None => panic!("Consume called on EOF"),
+            None => (Token::Eof,Span {
+                    start: self.input_length,
+                    end: self.input_length,
+                })
+        };
+        if tok==Token::Error{
+            self.errors.push(diagnostics::Diagnostic::error("Invalid Token",span,"Not part of any token"));
+            self.consume()
+        }
+        else{
+            (tok,span)
         }
     }
 
@@ -134,6 +144,12 @@ impl<'a> Parser<'a> {
     ///
     /// Returns [`Token::Eof`] if the stream is exhausted.
     fn peek(&mut self) -> &Token {
+        if let Some(Ok((Token::Error, span))) = self.lexer.peek() {
+            let span = span.clone();
+            self.lexer.next();
+            self.errors.push(diagnostics::Diagnostic::error("Invalid Token", span, "Not part of any token"));
+            return self.peek();
+    }
         match self.lexer.peek() {
             Some(Ok(tok)) => &tok.0,
             _ => &Token::Eof,
@@ -201,23 +217,82 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn skip_to_statement_end(&mut self){
+        let mut brace_counter=0;
+        loop{
+            let tok = self.peek();
+            match tok {
+                Token::LBrace =>{
+                    brace_counter+=1;
+                    self.consume();
+                    continue;
+                }
+                Token::RBrace =>{
+                    if brace_counter==0 {
+                        return;
+                    }
+                    else{
+                        self.consume();
+                        brace_counter-=1;
+                    }
+                }
+                Token::Semicolon =>{
+                    self.consume();
+                    if brace_counter==0 {
+                        return;
+                    }
+                    continue;
+                }
+                Token::Eof => {
+                    return;
+                }
+                _ => {
+                    self.consume(); continue;
+                }
+            }
+        }
+    }
+
+
+
     /// Entry point: parses the full token stream into a [`Program`].
     // #[instrument(name="Parsing",
     // skip(self))]
-    pub fn parse(&mut self) -> PResult<Program> {
+    pub fn parse(&mut self) -> (Program,Vec<Diagnostic>) {
         self.parse_program()
     }
 
-    pub fn parse_program(&mut self) -> PResult<Program> {
+    pub fn parse_program(&mut self) -> (Program,Vec<Diagnostic>) {
         let mut decls = Vec::new();
         while !self.is_eof() {
-            let decl = self.parse_declaration()?;
+            let decl = match self.parse_declaration() {
+                    Ok(d) => d,
+                    Err(e) => {
+                        self.errors.push(to_diagnostics(e));
+                        let t = self.peek_span();
+                        self.skip_to_statement_end();   
+                        let u = self.peek_span();
+                        if t==u{
+                            self.consume();
+                        }
+                        continue;
+                    }
+                };
             decls.push(decl);
             // Semcolons automatically added by Lexer
-            self.expect(Token::Semicolon)?;
+            match self.expect(Token::Semicolon){
+                Ok(_) => {},
+                Err(e) =>{
+                    self.errors.push(to_diagnostics(e));
+                }
+            }
         }
-
-        Ok(Program { decls })
+        
+        if self.errors.is_empty(){(Program{decls},vec![])}
+        else{
+            (Program{decls},std::mem::take(&mut self.errors))
+        }
+        
     }
 
     fn parse_declaration(&mut self) -> PResult<Declaration> {
@@ -345,7 +420,7 @@ impl<'a> Parser<'a> {
                 ));
             }
         };
-        Ok((ty, span))
+        Ok((ty, span)   )
     }
 
     fn parse_type(&mut self) -> PResult<(Type, Span)> {
@@ -365,7 +440,14 @@ impl<'a> Parser<'a> {
     fn parse_block(&mut self) -> PResult<Vec<Statement>> {
         let mut stmts = Vec::new();
         while *self.peek() != Token::RBrace && !self.is_eof() {
-            let stmt = self.parse_statement()?;
+            let stmt = match self.parse_statement(){
+                Ok(s) => s,
+                Err(e) =>{
+                    let span = e.span().clone();
+                    self.errors.push(to_diagnostics(e));
+                    self.skip_to_statement_end();
+                    Statement { kind:StatementKind::Error, span:span }}
+            };
             stmts.push(stmt);
         }
         Ok(stmts)
@@ -1064,5 +1146,13 @@ pub fn parse_assignment_no_semi(&mut self) -> PResult<Statement> {
             })
             .collect();
         ExpressionKind::ArrayLit(elems)
+    }
+}
+
+
+pub fn to_diagnostics(e:ParserError) ->diagnostics::Diagnostic{
+    match e{
+        UnexpectedToken(msg,tok,span ) =>diagnostics::Diagnostic::error(msg,span,format!("Found {}",tok.to_string())),
+        InvalidExpression(msg,_,span) =>diagnostics::Diagnostic::error(msg,span,"this is not a function name")
     }
 }

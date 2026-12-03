@@ -14,6 +14,7 @@ use std::io::BufWriter;
 use std::path::Path;
 use tracing::{Level, info, span};
 
+use crate::diagnostics::Diagnostic;
 use crate::emitter;
 use crate::lexer;
 use crate::opt::optimizer;
@@ -24,6 +25,7 @@ use crate::source_map::SourceMap;
 use crate::typecheck::Typechecker;
 use crate::wtac;
 use crate::wtac::wtac_gen::WtacGen;
+use crate::diagnostics::render;
 use anyhow::Context;
 
 /// Compiles a single `.eta` source file.
@@ -83,14 +85,14 @@ pub fn compile(
     //         Err(e) => println!("Error: {:?}", e),
     //     }
     // }
+    let mut diagnostics: Vec<Diagnostic>=vec![];
     let source_map = SourceMap::new(input.clone());
     let mut ast = {
         let _parse_span = span!(Level::INFO, "Parsing").entered();
         let mut parser = parser::Parser::new(lexer);
-        parser.parse().map_err(|e| {
-            let (line, col) = source_map.get_span_location(e.span());
-            anyhow::anyhow!("Parsing failed at {}:{}. {}", line, col, e)
-        })?
+        let (program,errors) = parser.parse();
+        diagnostics.extend(errors);
+        program
     };
     if stage == Stage::Parse {
         println!("{:?}", ast);
@@ -115,17 +117,15 @@ pub fn compile(
     let _tcheck_span = span!(Level::INFO, "Typecheck").entered();
 
     let mut typechecker = Typechecker::new();
-    typechecker.typecheck(&ast).map_err(|e| {
-        let msg = match e {
-            crate::typecheck::TypeError::MismatchedTypes { msg, span, .. }
-            | crate::typecheck::TypeError::Generic { msg, span } => {
-                let (line, col) = source_map.get_span_location(&span);
-                format!("Type Error at {}:{}.  {}", line, col, msg)
-            }
-        };
-        anyhow::anyhow!("Typechecking failed: {}", msg)
-    })?;
-
+    if let Err(errors) = typechecker.typecheck(&ast) {
+        for e in &errors{
+            render(&e,&source_map,&src.display().to_string());
+        }
+    }
+    if !diagnostics.is_empty() {
+        print_errors(&diagnostics, &source_map, &file_name);
+        return Err(anyhow::anyhow!("Crashed with {} errors",diagnostics.len()));
+    }
     drop(_tcheck_span);
 
     if stage == Stage::Validate {
@@ -204,4 +204,13 @@ fn print_counts(label: &str, prog: &crate::wtac::wtac_ast::Program) {
         println!("  {name:<24} {n:>6}");
     }
     println!("  {:<24} {total:>6}", "TOTAL");
+}
+
+
+
+fn print_errors(errs:&Vec<Diagnostic>,source_map:&SourceMap,file_name: &str){
+    for e in errs{
+        render(e,source_map,file_name);
+    }
+
 }

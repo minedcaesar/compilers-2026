@@ -405,7 +405,8 @@ impl Resolver {
                     Some(entry) => *name = entry.unique_name.clone(),
                 }
                 args.iter_mut().try_for_each(|e| self.resolve_expr(e))?;
-            }
+            },
+            StatementKind::Error =>{},
         }
         Ok(())
     }

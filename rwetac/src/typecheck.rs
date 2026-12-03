@@ -11,6 +11,7 @@
 //! Statements produce a [`StatementType`] (`Unit` or `Void`) rather than a value
 //! type. This tracks whether control flow can continue past a statement, which is
 //! needed to verify that all function branches return a value.
+use crate::diagnostics::Diagnostic;
 
 use std::collections::HashSet;
 
@@ -40,6 +41,7 @@ pub enum StatementType {
     Unit,
     /// The statement never passes control to the next one (e.g. it returns).
     Void,
+    Error
 }
 
 impl StatementType {
@@ -91,6 +93,7 @@ type TypeResult = Result<(), TypeError>;
 /// pre-registered.
 pub struct Typechecker {
     pub symtab: SymbolTable,
+    pub errors: Vec<Diagnostic>,
 }
 
 impl Default for Typechecker {
@@ -112,22 +115,32 @@ impl Typechecker {
             ret_type: vec![Type::Int],
         };
         symtab.add_fun("length".to_string(), length_f_type, true);
-        Typechecker { symtab }
+        Typechecker { symtab,errors: Vec::new() }
     }
 
     /// Entry point: typechecks an entire program.
     ///
     /// First registers all top-level names, then checks each declaration body.
-    pub fn typecheck(&mut self, prog: &Program) -> TypeResult {
-        for decl in &prog.decls {
-            self.add_top_level(decl)?;
+        pub fn typecheck(&mut self, prog: &Program) -> Result<(),Vec<Diagnostic>> {
+            for decl in &prog.decls {
+                if let Err(e) = self.add_top_level(decl){
+                    self.errors.push(to_diagnostics(&e));
+                };
+
+                };
+            debug!(sym_tab = %self.symtab, "Top-Level SymbolTable");
+            for decl in &prog.decls {
+                if let Err(e) = self.typecheck_declarations(decl){
+                    self.errors.push(to_diagnostics(&e));
+                }
+            }
+            debug!(sym_tab = %self.symtab, "Final SymbolTable");
+            if self.errors.is_empty() {
+                return Ok(());
+            }
+            else{
+                return Err(std::mem::take(&mut self.errors));
         }
-        debug!(sym_tab = %self.symtab, "Top-Level SymbolTable");
-        for decl in &prog.decls {
-            self.typecheck_declarations(decl)?
-        }
-        debug!(sym_tab = %self.symtab, "Final SymbolTable");
-        Ok(())
     }
 
     /// Registers a top-level declaration (function signature or record type)
@@ -403,7 +416,13 @@ impl Typechecker {
         let (last_stmt, preceding_stmts) = block.stmts.split_last().unwrap();
         // All except last have to have type unit
         for s in preceding_stmts {
-            let stmt_t = self.typecheck_statement(s, ret_t)?;
+            let stmt_t =  match self.typecheck_statement(s, ret_t){
+                Ok(s) => s,
+                Err(e) => {
+                    self.errors.push(to_diagnostics(&e));
+                    continue;
+                }
+            };
             if stmt_t != StatementType::Unit {
                 return Err(TypeError::Generic {
                     msg: "This statement always returns, so the statements after it are unreachable"
@@ -487,6 +506,7 @@ impl Typechecker {
                     }),
                 }
             }
+            StatementKind::Error => {Ok(StatementType::Error)},
         }
     }
 
@@ -1002,4 +1022,12 @@ fn is_lval(l: &LVal) -> bool {
 /// Returns `true` if the type is an array type.
 pub fn is_arr(t: &Type) -> bool {
     matches!(t, Type::Array { .. })
+}
+
+pub fn to_diagnostics(e:&TypeError) -> Diagnostic{
+    match e {
+                        TypeError::MismatchedTypes{msg,expected,span} => Diagnostic::error("Mismatched Types",span.clone(),format!("Expected : {} found : {}",expected,msg.rsplit(' ').next().unwrap()    )) ,
+                        TypeError::Generic{msg,span} => Diagnostic::error(msg,span.clone(),""),
+                    }
+
 }
