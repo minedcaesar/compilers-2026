@@ -108,18 +108,36 @@ Possible lesson: **"no errors" doesn't always mean the whole file was checked.**
 - **One missing `}` at the end of a file gives two errors at the same spot.** *(Seen, may be acceptable)*
   `return (1 +` at the end of the file reports the missing value and "Expected RBrace", both at 2:16. The second is technically right, since the function is never closed, but a user might see it as a repeat.
 
+### Later on 3 Dec: invalid characters and missing values
+
+- **Two parts of the compiler can report the same mistake.** *(Seen: before and after)*
+  For `x : int = è`, skipping the bad character reported "Invalid Token", then the parser saw `x : int = ;` and reported a missing value as well. Neither knew about the other. A flag on the parser ("an invalid token was skipped just before the next token") fixed it: `peek()` sets it when it skips a `Token::Error`, `consume()` clears it, and `parse_primary` only reports a missing value when it isn't set. Now `x : int = è` gives one error, and a missing value later in the same file is still reported.
+  - The flag had to be set in `peek()`, not `consume()`: `parse_primary` peeks before deciding, and anything `consume()` skipped comes before the token it returns, so it no longer matters.
+
+- **Returning an `Error` node without reporting anything hides mistakes.** *(Seen)*
+  The first version of `parse_primary` returned `ExpressionKind::Error` silently. `x : int = + 3` then had no syntax error at all, only a type error about `Error`. Once `Type::Error` matches every type, it would have had no errors and reached code generation.
+
+- **The stray `@` no longer hides the rest of the file.** *(Seen: before and after)*
+  Before: exit 0, and `g`'s type error was never checked. Now: "Invalid Token" at the `@`, the type error in `g` and exit 1. There's still an extra "Not a valid Declaration … Found Semicolon", because the lexer adds a `;` after the invalid character and stray `;`s at the top level are reported.
+
+- **`expect()` consuming the wrong token is now the main cause of extra errors.** *(Seen)*
+  `x : int =` with the value missing at the end of the line: `parse_primary` correctly leaves `return` alone, but `expect(Semicolon)` then consumes it. The `return 1` is lost, and a false missing-return error appears. `(1 +` before a `}` still swallows the next function the same way, through `expect(RParen)`.
+
 ### Still to do
 
 - [x] Get the typechecker to build
 - [x] Report both real type errors in one run, with no false ones
 - [x] Run the `Void` test
 - [x] Run the same test with `continue`
-- [ ] Show errors with `render`: finish the `^`s, and use the full path for parse errors too (they show `eof` instead of `eof.eta`)
-- [ ] Add type errors to the shared list, so a file with only type errors still stops the compiler
+- [x] Show errors with `render`, with `^`s and colour
+- [ ] Use the full path in errors (they show `eof` instead of `eof.eta`)
+- [x] Add type errors to the shared list, so a file with only type errors still stops the compiler
 - [x] Skip ahead in `parse_program` before `continue`, so it can't hang
 - [ ] Give the lexer's end-of-file `;` the span `input_length..input_length` instead of `0..0`
 - [ ] Skip stray `;`s at the top level instead of reporting them
-- [ ] Peek before consuming in `parse_primary`, `expect()`, `expect_id()` and `parse_prim_type()`
+- [x] Peek before consuming in `parse_primary`
+- [ ] Peek before consuming in `expect()`, `expect_id()` and `parse_prim_type()`
+- [ ] Make `Type::Error` match every type, so `Error + 3` doesn't cause a type error
 - [ ] Make `StatementType::Error` not count as "always returns" in `typecheck_block`
 - [ ] Get the tests building again
 - [ ] Run the global record test and update its label

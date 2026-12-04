@@ -423,7 +423,7 @@ impl Typechecker {
                     continue;
                 }
             };
-            if stmt_t != StatementType::Unit {
+            if stmt_t == StatementType::Void {
                 return Err(TypeError::Generic {
                     msg: "This statement always returns, so the statements after it are unreachable"
                         .to_string(),
@@ -584,7 +584,7 @@ impl Typechecker {
                 } else {
                     e_ty.clone()
                 };
-                if e_ty_unfold != vd.var_type {
+                if e_ty_unfold != vd.var_type && e_ty_unfold != Type::Error {
                     return Err(TypeError::MismatchedTypes {
                         msg: format!("Initializer has wrong type. Found {}", e_ty.clone()),
                         expected: vd.var_type.clone(),
@@ -853,7 +853,8 @@ impl Typechecker {
                         span: expr.span.clone(),
                     });
                 }
-            }
+            },
+            ExpressionKind::Error => Type::Error,
         };
         Ok(e)
     }
@@ -1026,7 +1027,7 @@ pub fn is_arr(t: &Type) -> bool {
 
 pub fn to_diagnostics(e:&TypeError) -> Diagnostic{
     match e {
-                        TypeError::MismatchedTypes{msg,expected,span} => Diagnostic::error("Mismatched Types",span.clone(),format!("Expected : {} found : {}",expected,msg.rsplit(' ').next().unwrap()    )) ,
+                        TypeError::MismatchedTypes{msg,expected,span} => Diagnostic::error("Mismatched Types",span.clone(),format!("Expected : {} found : {}",expected,msg)) ,
                         TypeError::Generic{msg,span} => Diagnostic::error(msg,span.clone(),""),
                     }
 

@@ -56,6 +56,7 @@ fn is_semicolon_candidate(tok: &Token) -> bool {
             | Token::TBool
             | Token::RBrack
             | Token::StringLiteral(_)
+            | Token::Error
     )
 }
 
@@ -80,10 +81,7 @@ impl<'input> Iterator for Lexer<'input> {
             let next_item = self.token_stream.next(); // unwrap Result<(Token, Span), _>
             match next_item {
                 Some((token_res, span)) => {
-                    let token = match token_res {
-                        Ok(tok) => tok,
-                        Err(()) => Token::Error
-                    };
+                    let token = token_res.unwrap_or_else(|()| Token::Error);
 
                     // One last semicolon before eof if newline was omitted
                     if token == Token::Eof && self.last_tok != Token::Eof {

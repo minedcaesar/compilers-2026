@@ -118,9 +118,7 @@ pub fn compile(
 
     let mut typechecker = Typechecker::new();
     if let Err(errors) = typechecker.typecheck(&ast) {
-        for e in &errors{
-            render(&e,&source_map,&src.display().to_string());
-        }
+        diagnostics.extend(errors);
     }
     if !diagnostics.is_empty() {
         print_errors(&diagnostics, &source_map, &file_name);

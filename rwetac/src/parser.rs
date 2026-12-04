@@ -103,6 +103,7 @@ pub struct Parser<'a> {
     lexer: PeekMoreIterator<Lexer<'a>>,
     input_length: usize,
     errors: Vec<Diagnostic>,
+    skipped_invalid: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -112,7 +113,8 @@ impl<'a> Parser<'a> {
         Parser {
             lexer: lexer.peekmore(),
             input_length: len,
-            errors:vec![]
+            errors:vec![],
+            skipped_invalid:false,
         }
     }
 
@@ -136,6 +138,7 @@ impl<'a> Parser<'a> {
             self.consume()
         }
         else{
+            self.skipped_invalid=false;
             (tok,span)
         }
     }
@@ -148,6 +151,7 @@ impl<'a> Parser<'a> {
             let span = span.clone();
             self.lexer.next();
             self.errors.push(diagnostics::Diagnostic::error("Invalid Token", span, "Not part of any token"));
+            self.skipped_invalid=true;
             return self.peek();
     }
         match self.lexer.peek() {
@@ -1096,6 +1100,16 @@ pub fn parse_assignment_no_semi(&mut self) -> PResult<Statement> {
     /// Parses a primary (atomic) expression: literals, identifiers, parenthesized
     /// expressions, array literals (`{1, 2, 3}`), and string literals.
     fn parse_primary(&mut self) -> PResult<Expression> {
+        let fits = matches!(self.peek(),Token::Int(_)|Token::Var(_)|Token::True|Token::False|Token::LParen|Token::LBrace|Token::StringLiteral(_));
+        if !fits {
+            let span = self.peek_span().clone();
+            if !self.skipped_invalid{
+                
+                self.errors.push(diagnostics::Diagnostic::error("Invalid token", span.clone(), ""))
+            }
+            return Ok(Expression{kind:ExpressionKind::Error,span:span}) 
+                
+        }
         let (tok, span_tok) = self.consume();
         let (kind, span) = match tok {
             Token::Int(num) => (ExpressionKind::Int(num), span_tok),
@@ -1112,13 +1126,7 @@ pub fn parse_assignment_no_semi(&mut self) -> PResult<Statement> {
                 (expr.kind, expr.span.merge(&span_tok))
             }
             Token::StringLiteral(lit) => (self.parse_string_literal(&lit), span_tok),
-            tok => {
-                return Err(ParserError::UnexpectedToken(
-                    "Primary Expression not possible!".to_string(),
-                    tok,
-                    span_tok,
-                ));
-            }
+            _  => unreachable!("fits already checked that this token starts a value"),
         };
         Ok(Expression { kind, span })
     }
@@ -1148,6 +1156,7 @@ pub fn parse_assignment_no_semi(&mut self) -> PResult<Statement> {
         ExpressionKind::ArrayLit(elems)
     }
 }
+
 
 
 pub fn to_diagnostics(e:ParserError) ->diagnostics::Diagnostic{

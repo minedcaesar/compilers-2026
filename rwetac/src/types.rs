@@ -38,6 +38,7 @@ pub enum Type {
         param_types: Vec<Type>,
         ret_type: Vec<Type>,
     },
+    Error
     
 }
 
@@ -89,7 +90,8 @@ impl fmt::Display for Type {
                 };
 
                 write!(f, "{} -> {}", params, ret)
-            }
+            },
+            Type::Error => {write!(f,"Error")}
         }
     }
 }
@@ -109,7 +111,7 @@ pub fn get_size(t: &Type) -> usize {
         Type::Array { .. } | Type::Record(_) => 4,
         Type::Int => 8,
         Type::Bool => 4,
-        Type::FunType { .. } | Type::Tuple { .. } | Type::Unknown => {
+        Type::FunType { .. } | Type::Tuple { .. } | Type::Error|Type::Unknown => {
             panic!("Internal Error: Function, Tuple Types and Unknown have no size")
         }
     }
@@ -125,7 +127,7 @@ pub fn get_align(t: &Type) -> usize {
         Type::Array { .. } | Type::Record(_) => 4,
         Type::Int => 8,
         Type::Bool => 4,
-        Type::FunType { .. } | Type::Tuple { .. } | Type::Unknown => {
+        Type::FunType { .. } | Type::Tuple { .. } | Type::Error|Type::Unknown => {
             panic!("Internal Error: Function, Tuple Types and Unknown have no alignment")
         }
     }
