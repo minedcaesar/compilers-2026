@@ -1,0 +1,16 @@
+// One invalid character inside an expression.
+// The broken value gets the Error type, so the code that uses it
+// (+, ==, if, the call) does not produce follow-up errors.
+// Only the real mistake on the last line is reported as well.
+inc(n : int) : int {
+    return n + 1
+}
+
+main() : int {
+    x : int = (è) + 3
+    if x == (è) {
+        x = inc((è))
+    }
+    b : bool = x
+    return x
+}

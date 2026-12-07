@@ -1,0 +1,23 @@
+error: Invalid Token
+  --> 08_no_cascade.eta:10:16
+   |
+10 |     x : int = (è) + 3
+   |                ^^ Not part of any token
+error: Invalid Token
+  --> 08_no_cascade.eta:11:14
+   |
+11 |     if x == (è) {
+   |              ^^ Not part of any token
+error: Invalid Token
+  --> 08_no_cascade.eta:12:18
+   |
+12 |         x = inc((è))
+   |                  ^^ Not part of any token
+error: Initializer has wrong type. Found int
+  --> 08_no_cascade.eta:14:16
+   |
+14 |     b : bool = x
+   |                ^ expected `bool`
+   |     -------- declared as `bool` here
+Error: Crashed with 4 errors
+[exit code 1]

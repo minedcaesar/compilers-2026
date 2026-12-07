@@ -1,0 +1,7 @@
+// A type name written where a value is expected.
+// After: the error comes with a suggestion.
+main() : int {
+    flag : bool = bool
+    n : int = 3 *
+    return n
+}

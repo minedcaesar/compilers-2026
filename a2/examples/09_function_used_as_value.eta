@@ -1,0 +1,11 @@
+// Forgetting the parentheses of a call.
+// Before: the typechecker panics ("Cant unfold Function Type").
+f(x : int) : int {
+    return x
+}
+
+main() : int {
+    a : int = 0
+    a = f
+    return a
+}

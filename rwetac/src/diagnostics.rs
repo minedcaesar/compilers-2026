@@ -1,8 +1,11 @@
 use logos::Span;
 use crate::source_map::SourceMap;
 use std::io::IsTerminal;
+#[derive(Debug)]
 pub enum Severity {Error,Warning,Note}
+#[derive(Debug)]
 pub struct Label { pub span: Span, pub msg: String }
+#[derive(Debug)]
 pub struct Diagnostic{
     pub severity : Severity,
     pub message : String,
@@ -16,6 +19,17 @@ impl Diagnostic{
     pub fn error(msg:impl Into<String>,span:Span,label:impl Into<String>) -> Self{
         Self{
             severity:Severity::Error,
+            message:msg.into(),
+            primary:Label{span:span,msg:label.into()},
+            secondary:vec![],
+            suggestion:None,
+            created_at: std::panic::Location::caller()
+            //To Do Suggestions;
+        }
+    }
+    pub fn warning(msg:impl Into<String>,span:Span,label:impl Into<String>) -> Self{
+        Self{
+            severity:Severity::Warning,
             message:msg.into(),
             primary:Label{span:span,msg:label.into()},
             secondary:vec![],
@@ -45,12 +59,15 @@ fn paint(text: &str, code: &str, color: bool) -> String {
 
 pub fn render(d: &Diagnostic,map: &SourceMap, file: &str){
     let (line,column) = map.get_span_location(&d.primary.span);
-    let w = d.primary.span.len();
-    let line_text = map.get_code_line(line);
-    let width = line.to_string().len();   // digits in the line number
+
+    // The margin has to fit the largest line number of all the labels
+    let largest_line = d
+        .secondary
+        .iter()
+        .map(|l| map.get_span_location(&l.span).0)
+        .fold(line, usize::max);
+    let width = largest_line.to_string().len();   // digits in the line number
     let margin = " ".repeat(width);
-    let column_spacing = " ".repeat(column-1);
-    let carets = "^".repeat(w);
 
     // Colour only when stderr is a terminal, not when it's saved to a file
     let color = std::io::stderr().is_terminal();
@@ -60,8 +77,28 @@ pub fn render(d: &Diagnostic,map: &SourceMap, file: &str){
     eprintln!("{}: {}", red("error"), d.message);
     eprintln!("{margin}{} {file}:{line}:{column}", blue("-->"));
     eprintln!("{margin} {}", blue("|"));
-    eprintln!("{} {} {line_text}", blue(&format!("{line:>width$}")), blue("|"));
-    eprintln!("{margin} {}{column_spacing} {}", blue("|"), red(&format!("{carets} {}", d.primary.msg)));
+
+    // The primary label first (^, red), then each secondary label (-, blue).
+    // A source line is only printed again if the label is on a different line.
+    let mut last_line = None;
+    let labels = std::iter::once((&d.primary, true)).chain(d.secondary.iter().map(|l| (l, false)));
+    for (label, is_primary) in labels {
+        let (line, column) = map.get_span_location(&label.span);
+        if last_line != Some(line) {
+            let line_text = map.get_code_line(line);
+            eprintln!("{} {} {line_text}", blue(&format!("{line:>width$}")), blue("|"));
+            last_line = Some(line);
+        }
+        let column_spacing = " ".repeat(column-1);
+        let marks = if is_primary { "^" } else { "-" }.repeat(label.span.len().max(1));
+        let text = format!("{marks} {}", label.msg);
+        let text = if is_primary { red(&text) } else { blue(&text) };
+        eprintln!("{margin} {}{column_spacing} {}", blue("|"), text);
+    }
+
+    if let Some(s) = &d.suggestion {
+        eprintln!("{margin} {} help: {s}", blue("="));
+    }
     if std::env::var("DEBUG_DIAG").is_ok() {
     eprintln!("  (created at {})", d.created_at);
 }

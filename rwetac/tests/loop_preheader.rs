@@ -22,7 +22,7 @@ use rwetac::wtac::wtac_gen::WtacGen;
 fn cfgs_for(src: &str) -> Vec<Cfg> {
     let lexer = rwetac::lexer::Lexer::new(src);
     let mut parser = rwetac::parser::Parser::new(lexer);
-    let mut ast = parser.parse().expect("parse failed");
+    let mut ast = { let (p, errs) = parser.parse(); assert!(errs.is_empty(), "parse failed: {:?}", errs); p };
     Resolver::new().resolve(&mut ast).ok();
     let mut tc = Typechecker::new();
     tc.typecheck(&ast).expect("typecheck failed");

@@ -1,0 +1,7 @@
+error: Function call with a non function token
+ --> 06_call_a_variable.eta:5:15
+  |
+5 |     y : int = x(2)
+  |               ^^^^ 
+Error: Crashed with 1 errors
+[exit code 1]

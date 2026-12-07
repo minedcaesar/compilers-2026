@@ -123,6 +123,21 @@ Possible lesson: **"no errors" doesn't always mean the whole file was checked.**
 - **`expect()` consuming the wrong token is now the main cause of extra errors.** *(Seen)*
   `x : int =` with the value missing at the end of the line: `parse_primary` correctly leaves `return` alone, but `expect(Semicolon)` then consumes it. The `return 1` is lost, and a false missing-return error appears. `(1 +` before a `}` still swallows the next function the same way, through `expect(RParen)`.
 
+### 4 Dec: secondary labels
+
+- **Secondary labels needed a field in the old error type.** *(Seen)*
+  `render` now prints secondary labels with `-` under the primary's `^` line, and a `= help:` line for suggestions. The first label created is "declared as `int` here" for `x : int = true`, pointing at `x : int`. `typecheck_scalar_decl` already had both spans, but `TypeError` could only hold one, so `MismatchedTypes` got an optional `decl_span` that `to_diagnostics` turns into a secondary label. Every other place that creates `MismatchedTypes` sets it to `None`.
+  - Not done: "declared here" for assignments like `x = true`, which needs declaration spans in the symbol table. Nothing creates a suggestion yet, and a secondary label on a different line from the primary hasn't been seen in real output.
+
+### 7 Dec: finishing (done by Claude on request)
+
+- **`Type::Error` fix, 13 edits for 21 cases.** *(Seen)* `eq_mod_unknown` accepts `Error` (covers assignment and call arguments), `typecheck_binary`, unary, subscript, `.` and array literals return `Error` early, and the guards, `return`, globals and array dims/initializers accept it. All 23 placement tests give exactly the one real error.
+- **Continuing exposed another panic.** *(Seen)* `a = f` (function used as a value) panicked in `unfold_tuple_types`; before, the parser error on the next line hid it. Now it is a normal type mismatch.
+- **"Errors reported while parsing this" is a better test than "is the node `Error`".** *(Seen)* `x : int = 3 +` gives `Binary(3, Error)`, not `Error`, so the declaration still demanded a `;`, failed, and was thrown away, so `x` became "undefined". Comparing `self.errors.len()` before and after parsing the initializer fixes both.
+- **One error per position.** *(Seen)* A missing `)` at the end of the file gave "Expected an expression", "Expected RParen" and "Expected RBrace" at the same spot. The parser now drops an error at the same position as the previous one (`report()`).
+- **A broken last statement isn't "doesn't return".** *(Seen)* `return (1 + 2` with the `)` missing also gave "Function block does not have void as its type!". The function check now accepts `StatementType::Error`.
+- Diagnostics are sorted by position, the full path is shown, the end-of-file `;` and `Eof` point just after the code, `parse_primary` says "Expected an expression" with a `help:` for type names and missing values, tests pass (74).
+
 ### Still to do
 
 - [x] Get the typechecker to build
@@ -130,15 +145,15 @@ Possible lesson: **"no errors" doesn't always mean the whole file was checked.**
 - [x] Run the `Void` test
 - [x] Run the same test with `continue`
 - [x] Show errors with `render`, with `^`s and colour
-- [ ] Use the full path in errors (they show `eof` instead of `eof.eta`)
+- [x] Use the full path in errors (they show `eof` instead of `eof.eta`)
 - [x] Add type errors to the shared list, so a file with only type errors still stops the compiler
 - [x] Skip ahead in `parse_program` before `continue`, so it can't hang
-- [ ] Give the lexer's end-of-file `;` the span `input_length..input_length` instead of `0..0`
-- [ ] Skip stray `;`s at the top level instead of reporting them
+- [x] Give the lexer's end-of-file `;` the span `input_length..input_length` instead of `0..0`
+- [x] Skip stray `;`s at the top level instead of reporting them
 - [x] Peek before consuming in `parse_primary`
-- [ ] Peek before consuming in `expect()`, `expect_id()` and `parse_prim_type()`
-- [ ] Make `Type::Error` match every type, so `Error + 3` doesn't cause a type error
-- [ ] Make `StatementType::Error` not count as "always returns" in `typecheck_block`
-- [ ] Get the tests building again
+- [x] Peek before consuming in `expect()`, `expect_id()` and `parse_prim_type()`
+- [x] Make `Type::Error` match every type, so `Error + 3` doesn't cause a type error
+- [x] Make `StatementType::Error` not count as "always returns" in `typecheck_block`
+- [x] Get the tests building again
 - [ ] Run the global record test and update its label
 - [ ] Confirm with the group that `71f366c` is the right "before" version

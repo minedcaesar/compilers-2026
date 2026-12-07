@@ -1,0 +1,7 @@
+error: Types of LHS and RHS are mismatched. LHS: [Int] RHS: [FunType { param_types: [Int], ret_type: [Int] }]
+ --> 09_function_used_as_value.eta:9:5
+  |
+9 |     a = f
+  |     ^^^^^ 
+Error: Crashed with 1 errors
+[exit code 1]

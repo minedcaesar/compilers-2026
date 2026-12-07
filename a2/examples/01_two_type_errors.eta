@@ -1,0 +1,7 @@
+// Two independent type errors in one function.
+// Before: only the first is reported. After: both, each with a "declared here" label.
+main() : int {
+    x : int = true
+    y : bool = 5
+    return 1
+}

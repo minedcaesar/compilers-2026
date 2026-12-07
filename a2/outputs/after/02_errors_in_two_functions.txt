@@ -1,0 +1,12 @@
+error: Expected an expression
+ --> 02_errors_in_two_functions.eta:5:5
+  |
+5 |     return x
+  |     ^^^^^^ found Return
+error: One Return type does not match with the return statement. Found [Int]. Expected [Bool]
+ --> 02_errors_in_two_functions.eta:9:5
+  |
+9 |     return 1
+  |     ^^^^^^ 
+Error: Crashed with 2 errors
+[exit code 1]

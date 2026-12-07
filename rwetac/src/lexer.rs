@@ -30,7 +30,9 @@ impl<'input> Lexer<'input> {
         // the Token::lexer() method is provided by the Logos trait
         Self {
             token_stream: Token::lexer(input).spanned(),
-            input_length: input.len(),
+            // End of the last real character, so errors at the end of the file
+            // point just after the code instead of at an empty last line
+            input_length: input.trim_end().len(),
             last_tok: Token::Eof,
             eof_emitted: false,
         }
@@ -106,7 +108,9 @@ impl<'input> Iterator for Lexer<'input> {
                     if !self.eof_emitted {
                         self.eof_emitted = true;
                         if is_semicolon_candidate(&self.last_tok) {
-                            return Some(Ok((Token::Semicolon, Span { start: 0, end: 0 })));
+                            // Point at the end of the file, not at 1:1
+                            let end = self.token_stream.source().trim_end().len();
+                            return Some(Ok((Token::Semicolon, Span { start: end, end })));
                         }
                     } else {
                         return None;

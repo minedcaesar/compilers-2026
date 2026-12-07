@@ -14,6 +14,7 @@ use std::io::BufWriter;
 use std::path::Path;
 use tracing::{Level, info, span};
 
+use crate::diagnostics;
 use crate::diagnostics::Diagnostic;
 use crate::emitter;
 use crate::lexer;
@@ -98,30 +99,36 @@ pub fn compile(
         println!("{:?}", ast);
         return Ok(());
     }
-
+    let mut resolver_failed = false;
     // Resolve variables and check for duplicates
     {
         crate::log_separator!("Resolving");
 
         let _resolve_span = span!(Level::INFO, "Resolving").entered();
         let mut resolver = Resolver::new();
-        resolver.resolve(&mut ast).map_err(|e| {
-            let (line, col) = source_map.get_span_location(&e.span);
-
-            anyhow::anyhow!("Resolving failed at {}:{}. {}", line, col, e.msg)
-        })?;
+        if let Err(e) = resolver.resolve(&mut ast) {
+            diagnostics.push(diagnostics::Diagnostic::error(e.msg.clone(), e.span, ""));
+            resolver_failed=true;
+        }
     }
+
+
     crate::log_separator!("Typechecking");
 
     // Typecheck
     let _tcheck_span = span!(Level::INFO, "Typecheck").entered();
-
+    
     let mut typechecker = Typechecker::new();
-    if let Err(errors) = typechecker.typecheck(&ast) {
-        diagnostics.extend(errors);
+    if !resolver_failed{
+        if let Err(errors) = typechecker.typecheck(&ast) {
+            diagnostics.extend(errors);
     }
+    }
+
     if !diagnostics.is_empty() {
-        print_errors(&diagnostics, &source_map, &file_name);
+        // Show the errors in source order, not in the order the passes found them
+        diagnostics.sort_by_key(|d| d.primary.span.start);
+        print_errors(&diagnostics, &source_map, &src.display().to_string());
         return Err(anyhow::anyhow!("Crashed with {} errors",diagnostics.len()));
     }
     drop(_tcheck_span);

@@ -1,0 +1,10 @@
+// A syntax error in one function and a type error in another.
+// Before: the parser stops at the first error, so f is never checked.
+main() : int {
+    x : int = 3 +
+    return x
+}
+
+f() : bool {
+    return 1
+}

@@ -120,7 +120,7 @@ fn rec_load_store() {
     }"#;
     let lexer = lexer::Lexer::new(input);
     let mut parser = parser::Parser::new(lexer);
-    let ast = parser.parse().unwrap();
+    let ast = { let (p, errs) = parser.parse(); assert!(errs.is_empty(), "parse failed: {:?}", errs); p };
 
     let mut tchecker = Typechecker::new();
     let members = vec![

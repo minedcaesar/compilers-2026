@@ -1,0 +1,9 @@
+// A stray character between two functions.
+// Before: the parser stops at `@` without an error, exits 0 and ignores g.
+main() : int {
+    return 1
+}
+@
+g() : int {
+    return true
+}

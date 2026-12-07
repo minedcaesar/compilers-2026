@@ -1,0 +1,4 @@
+// The file ends in the middle of an expression.
+// Before: the compiler panics ("Consume called on EOF").
+main() : int {
+    return (1 +

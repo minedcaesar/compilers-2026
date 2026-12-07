@@ -211,6 +211,7 @@ fn arr_decl_wrong_type6() {
             },
         },
         span: 18..23,
+        decl_span: None,
     }
     "#);
 }
@@ -235,6 +236,7 @@ fn if_guard_wrong_type() {
         msg: "Guard of If has to have Type bool. Found int",
         expected: Bool,
         span: 3..4,
+        decl_span: None,
     }
     "#);
 }
@@ -247,6 +249,7 @@ fn while_guard_wrong_type() {
         msg: "Guard of While has to have Type bool. Found int",
         expected: Bool,
         span: 6..7,
+        decl_span: None,
     }
     "#);
 }

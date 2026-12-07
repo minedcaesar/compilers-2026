@@ -1,0 +1,14 @@
+error: Initializer has wrong type. Found bool
+ --> 01_two_type_errors.eta:4:15
+  |
+4 |     x : int = true
+  |               ^^^^ expected `int`
+  |     ------- declared as `int` here
+error: Initializer has wrong type. Found int
+ --> 01_two_type_errors.eta:5:16
+  |
+5 |     y : bool = 5
+  |                ^ expected `bool`
+  |     -------- declared as `bool` here
+Error: Crashed with 2 errors
+[exit code 1]

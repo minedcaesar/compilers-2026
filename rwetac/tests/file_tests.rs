@@ -5,9 +5,11 @@ use rwetac::{lexer, parser, resolver, typecheck};
 fn run_invalid_case(src: &str) -> String {
     let lexer = lexer::Lexer::new(src);
     let mut parser = parser::Parser::new(lexer);
-    match parser.parse_program() {
-        Ok(_) => panic!("Parsing succeeded unexpectedly"),
-        Err(e) => format!("Failure: {}", e),
+    // The first error is enough for a snapshot; the rest are checked by hand
+    let (_, errs) = parser.parse_program();
+    match errs.first() {
+        None => panic!("Parsing succeeded unexpectedly"),
+        Some(d) => format!("Failure: {} ({})", d.message, d.primary.msg),
     }
 }
 
@@ -16,20 +18,14 @@ fn run_invalid_case_type(src: &str) -> String {
     let mut parser = parser::Parser::new(lexer);
     let mut resolver = resolver::Resolver::new();
     let mut tchecker = typecheck::Typechecker::new();
-    let mut ast = parser.parse_program().unwrap();
+    let mut ast = { let (p, errs) = parser.parse_program(); assert!(errs.is_empty(), "parse failed: {:?}", errs); p };
     match resolver.resolve(&mut ast) {
         Ok(_) => (),
         Err(e) => return format!("Failure: {}", e.msg),
     }
     match tchecker.typecheck(&ast) {
         Ok(_) => panic!("Typechecking succeeded unexpectedly"),
-        Err(e) => {
-            let msg = match e {
-                typecheck::TypeError::MismatchedTypes { msg, .. } => msg,
-                typecheck::TypeError::Generic { msg, .. } => msg,
-            };
-            format!("Failure: {}", msg)
-        }
+        Err(errs) => format!("Failure: {}", errs[0].message),
     }
 }
 

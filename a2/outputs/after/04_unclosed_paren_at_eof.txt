@@ -1,0 +1,7 @@
+error: Expected an expression
+ --> 04_unclosed_paren_at_eof.eta:4:16
+  |
+4 |     return (1 +
+  |                ^ found Eof
+Error: Crashed with 1 errors
+[exit code 1]

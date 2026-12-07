@@ -1,0 +1,22 @@
+error: Guard of While has to have Type bool. Found int
+ --> 10_many_kinds.eta:5:11
+  |
+5 |     while i {
+  |           ^ expected `bool`
+error: Expected an expression
+ --> 10_many_kinds.eta:9:5
+  |
+9 |     return i
+  |     ^^^^^^ found Return
+error: One Return type does not match with the return statement. Found [Int]. Expected [Bool]
+  --> 10_many_kinds.eta:13:5
+   |
+13 |     return 1 + 2
+   |     ^^^^^^ 
+error: Expected RParen. Note the line break here was turned into a statement separator, so this `;` is not in the source. If this line was meant to continue the previous one, end the previous line with the operator or comma
+  --> 10_many_kinds.eta:17:18
+   |
+17 |     return (1 + 2
+   |                  ^ found Semicolon
+Error: Crashed with 4 errors
+[exit code 1]

@@ -1,0 +1,13 @@
+error: Expected an expression
+ --> 07_type_used_as_value.eta:4:19
+  |
+4 |     flag : bool = bool
+  |                   ^^^^ found TBool
+  = help: this is a type, not a value; write a value such as `0` or `true`
+error: Expected an expression
+ --> 07_type_used_as_value.eta:6:5
+  |
+6 |     return n
+  |     ^^^^^^ found Return
+Error: Crashed with 2 errors
+[exit code 1]

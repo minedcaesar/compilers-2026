@@ -1,0 +1,12 @@
+error: Invalid Token
+ --> 03_stray_character.eta:6:1
+  |
+6 | @
+  | ^ Not part of any token
+error: One Return type does not match with the return statement. Found [Bool]. Expected [Int]
+ --> 03_stray_character.eta:8:5
+  |
+8 |     return true
+  |     ^^^^^^ 
+Error: Crashed with 2 errors
+[exit code 1]

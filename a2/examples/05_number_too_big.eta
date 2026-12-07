@@ -1,0 +1,7 @@
+// A number too big for an int.
+// Before: the lexer panics while reading it.
+main() : int {
+    x : int = 99999999999999999999
+    y : int = x + true
+    return x
+}

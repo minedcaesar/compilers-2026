@@ -1,0 +1,7 @@
+// Calling something that is not a function.
+// Before: the typechecker panics.
+main() : int {
+    x : int = 2
+    y : int = x(2)
+    return y
+}

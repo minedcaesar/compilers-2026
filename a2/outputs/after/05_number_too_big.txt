@@ -1,0 +1,12 @@
+error: Invalid Token
+ --> 05_number_too_big.eta:4:15
+  |
+4 |     x : int = 99999999999999999999
+  |               ^^^^^^^^^^^^^^^^^^^^ Not part of any token
+error: Binary Operation with invalid Type! e1 : int e2 : bool
+ --> 05_number_too_big.eta:5:15
+  |
+5 |     y : int = x + true
+  |               ^ 
+Error: Crashed with 2 errors
+[exit code 1]
