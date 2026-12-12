@@ -11,6 +11,7 @@ use std::io;
 use std::path::Path;
 
 use crate::opt::cfg::Cfg;
+use crate::opt::expressions::AvailableExpressionsAnalysis;
 use crate::opt::liveness::LivenessAnalysis;
 use crate::opt::reaching::ReachingAnalysis;
 use crate::opt::solver::{Analysis, AnalysisResults, Direction, Solver};
@@ -65,6 +66,11 @@ pub fn run(cfg: &Cfg, request: FactsRequest) -> FactDump {
             let live_ana = LivenessAnalysis::new(cfg);
             let results = solve(cfg, live_ana.clone());
             collect(cfg, &live_ana, &results, "live variables", request.all)
+        }
+        FactsKind::Available => {
+            let available_expressions_analysis = AvailableExpressionsAnalysis::new(cfg);
+            let results = solve(cfg, available_expressions_analysis.clone());
+            collect(cfg, &available_expressions_analysis, &results, "available expressions", request.all)
         }
     }
 }
