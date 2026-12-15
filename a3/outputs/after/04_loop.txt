@@ -1,0 +1,38 @@
+f(a.0 : i64, b.1 : i64, n.2 : i64) -> i64 {
+        block func_exit: {
+                tmp.cse.0 : i64 = a.0 * b.1
+                s.4 : i64 = 0:i64
+                i.5 : i64 = 0:i64
+                block while_end.10: {
+                        loop while_loop.10: {
+                                tmp.3 : i32 = i.5 < n.2
+                                tmp.11 : i32 = ! tmp.3
+                                br_if tmp.11 while_end.10
+                                tmp.5 : i64 = s.4 + tmp.cse.0
+                                tmp.6 : i64 = tmp.5 + i.5
+                                s.4 : i64 = tmp.6
+                                tmp.8 : i64 = i.5 + 1:i64
+                                i.5 : i64 = tmp.8
+                                br while_loop.10
+                        }
+                }
+                tmp.12 : i64 = s.4 + tmp.cse.0
+                br func_exit
+        }
+        __stack_pointer : i32 = __stack_pointer
+        return tmp.12
+}
+main() -> i64 {
+        block func_exit: {
+                tmp.13 : i32 = __stack_pointer
+                __stack_pointer : i32 = __stack_pointer
+                tmp.15 : i64 = f(4:i64, 5:i64, 10:i64)
+                br func_exit
+        }
+        __stack_pointer : i32 = tmp.13
+        return tmp.15
+}
+
+arithmetic instructions: 7
+wtac instructions after optimization (incl. length): 31
+result: 265 (expected 265, ok)

@@ -1,0 +1,18 @@
+// EXPECT: 22
+// Across blocks: a + b is computed before the if, so it is available in both
+// branches and after the join. a * b is computed in *both* branches, so it is
+// available after the join too (the intersection keeps it).
+f(a : int, b : int, c : int) : int {
+    s : int = a + b
+    r : int = 0
+    if (c > 0) {
+        r = a * b + (a + b)
+    } else {
+        r = a * b - (a + b)
+    }
+    return r + (a + b) + a * b
+}
+
+main() : int {
+    return f(2, 3, 1)
+}

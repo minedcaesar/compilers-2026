@@ -176,6 +176,9 @@ pub struct Cfg {
     pub globals: HashMap<String, WType>,
     /// Parameter names of the function.
     pub params: Vec<String>,
+    /// Locals that passes created (name, type), e.g. the temporaries of CSE.
+    /// The optimizer declares them in the function after the pipeline ran.
+    pub new_locals: Vec<(String, WType)>,
 }
 
 /// Builds the CFG by recursively walking WTAC instructions.
@@ -234,6 +237,7 @@ impl Cfg {
             exit_id,
             globals: globals_map,
             params: params.to_vec(),
+            new_locals: Vec::new(),
         }
     }
 
@@ -397,6 +401,7 @@ impl Cfg {
             exit_id: exit,
             globals: self.globals.clone(), // ehh not super nice
             params: self.params.clone(),
+            new_locals: self.new_locals.clone(),
         }
     }
 

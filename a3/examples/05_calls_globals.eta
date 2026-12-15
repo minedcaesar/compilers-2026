@@ -1,0 +1,31 @@
+// EXPECT: 33
+// A call may write any global. g * k uses the global g, so it is killed at the
+// call to bump() and must be computed again afterwards. a * k uses only locals
+// and survives the call. g is set inside set_g, so nothing in f knows its value
+// and copy propagation cannot replace it.
+g : int = 0
+
+set_g(v : int) : int {
+    g = v
+    return 0
+}
+
+bump() : int {
+    g = g + 1
+    return 0
+}
+
+f(a : int, k : int) : int {
+    r0 : int = set_g(a)
+    p : int = g * k
+    q : int = a * k
+    p1 : int = g * k
+    r : int = bump()
+    p2 : int = g * k
+    q2 : int = a * k
+    return p + q + p1 + r0 + r + p2 + q2
+}
+
+main() : int {
+    return f(2, 3)
+}

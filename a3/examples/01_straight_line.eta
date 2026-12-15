@@ -1,0 +1,13 @@
+// EXPECT: 90
+// Inside one block: a * b is computed three times, once written as b * a.
+// The parameters are unknown inside f, so constant propagation cannot fold them.
+f(a : int, b : int) : int {
+    x : int = a * b + 1
+    y : int = b * a + 2
+    z : int = a * b - 3
+    return x + y + z
+}
+
+main() : int {
+    return f(5, 6)
+}

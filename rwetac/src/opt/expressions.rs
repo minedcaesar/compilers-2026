@@ -6,9 +6,11 @@
 //! predecessors to successors, and facts are combined with set intersection
 //! at join points.
 //!
-//! The analysis results are used by [`copy_propagation`] to replace a use of
+//! Commutative operations are stored with their operands in a fixed order, so
+//! `a + b` and `b + a` are the same fact.
 //!
-//!
+//! The analysis results are used by [`cse`](super::cse) to replace a
+//! recomputation of an available expression with a copy from a temporary.
 use std::collections::{HashMap, HashSet};
 
 use crate::{opt::{cfg::Cfg, liveness, solver::Analysis}, wtac::wtac_ast::Instruction};
@@ -47,11 +49,20 @@ impl Expression {
     pub fn from_instruction(instruction: &Instruction) -> Option<Expression>{
         match instruction{
             Instruction::Unary {op, src, t, .. } if !matches!(src, W::Value::Mem{..}) => Some(Expression::Unary {op: op.clone(),src: src.clone(), t: t.clone()}),
-            Instruction::Binary {op, src1, src2, t, .. } if !matches!(src1, W::Value::Mem {..}) && !matches!(src2, W::Value::Mem {..}) => Some(Expression::Binary {op: op.clone(),src1: src1.clone(),src2: src2.clone(),t: t.clone()}),
+            Instruction::Binary {op, src1, src2, t, .. } if !matches!(src1, W::Value::Mem {..}) && !matches!(src2, W::Value::Mem {..}) => {
+                // Canonical order for commutative ops, so a+b and b+a are the same fact.
+                let (a, b) = if is_commutative(op) && src2 < src1 { (src2, src1) } else { (src1, src2) };
+                Some(Expression::Binary { op: op.clone(), src1: a.clone(), src2: b.clone(), t: t.clone() })
+            },
             _ => None,
         }
     }
 }
+
+fn is_commutative(op: &BinaryOp) -> bool {
+    matches!(op, BinaryOp::Add | BinaryOp::Mult | BinaryOp::And | BinaryOp::Or | BinaryOp::Eq | BinaryOp::Neq)
+}
+
 /// Forward must analysis: computes which expressions are available at each program point.
 ///
 /// It holds the names of the globals, because a call may write any of them.

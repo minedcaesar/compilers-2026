@@ -9,13 +9,14 @@ use std::collections::HashSet;
 use tracing::{debug, info, warn};
 
 use crate::opt::copies::AvailableCopiesAnalysis;
+use crate::opt::expressions::AvailableExpressionsAnalysis;
 use crate::opt::cfg::{self, Cfg};
 use crate::opt::dominators::{self};
 use crate::opt::liveness::LivenessAnalysis;
 use crate::opt::memory::{AvailableLoadAnalysis, PointerAnalysis};
 use crate::opt::reaching::ReachingAnalysis;
 use crate::opt::solver::Solver;
-use crate::opt::{copies, facts, liveness, memory, reaching, reconstruct_cfg};
+use crate::opt::{copies, cse, facts, liveness, memory, reaching, reconstruct_cfg};
 use crate::setting::{FactsRequest, Pass, Pipeline, PipelineItem};
 use crate::wtac::wtac_ast::{self as W, Program, TopLevel};
 
@@ -168,6 +169,13 @@ fn run_pass(cfg: &mut Cfg, pass: Pass) -> bool {
         Pass::Cp => {
             let (use_def, _def_use) = run_reach(cfg);
             reaching::constant_propagation(cfg, &use_def)
+        }
+        Pass::Cse => {
+            let avail_exprs_ana = AvailableExpressionsAnalysis::new(cfg);
+            let mut solver_exprs = Solver::new(cfg, avail_exprs_ana);
+            solver_exprs.solve();
+            let res_exprs = solver_exprs.into_results();
+            cse::cse(cfg, &res_exprs)
         }
         Pass::Copy => {
             let avail_copies_ana = AvailableCopiesAnalysis::new(cfg);
@@ -325,6 +333,11 @@ fn optimize_function(
                 &mut dominators.ipdoms,
                 dump_path,
             );
+
+            // Declare the locals the passes created (the temporaries of CSE),
+            // or the emitted function would use variables it never declares.
+            let mut locals = locals;
+            locals.extend(cfg.new_locals.iter().cloned());
 
             TopLevel::Function {
                 name,

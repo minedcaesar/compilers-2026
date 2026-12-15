@@ -19,3 +19,4 @@ pub mod copies;
 pub mod reconstruct_cfg;
 pub mod solver;
 pub mod expressions;
+pub mod cse;

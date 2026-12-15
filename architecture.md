@@ -119,6 +119,8 @@ The optimization framework, operating on WTAC via a Control Flow Graph (CFG).
 - `solver.rs` — A generic dataflow analysis solver (iterative fixed-point).
 - `liveness.rs` — Live variable analysis (backward dataflow).
 - `reaching.rs` — Reaching definitions analysis (forward dataflow).
+- `expressions.rs` — Available expressions analysis (forward must dataflow).
+- `cse.rs` — Common subexpression elimination, using available expressions. Its temporaries are recorded in `Cfg::new_locals` and declared by the optimizer.
 - `dominators.rs` — Dominator tree computation.
 - `memory.rs` — Memory-related optimizations.
 - `reconstruct_cfg.rs` — Reconstructs WTAC from the optimized CFG, recovering the structured control flow that WASM needs.

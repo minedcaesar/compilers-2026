@@ -1,0 +1,31 @@
+// EXPECT: 20
+// What must NOT be eliminated, and one case that still is.
+// - a is reassigned in the else branch, so a + b is not available after the
+//   join (one path kills it) and must be computed again.
+// - x = x + 1 computes x + 1 and then changes x, so x + 1 is not available
+//   afterwards.
+// - t holds a * b, then t is overwritten. The operands did not change, so the
+//   second a * b is still redundant: the temporary keeps the value, not t.
+//   The class compiler gets the same count here another way: the first
+//   a * b is dead (t is overwritten), so dead code elimination removes it.
+// Expected: no fewer instructions than before, and the same result.
+f(a : int, b : int, c : int) : int {
+    s : int = a + b
+    if (c > 0) {
+        s = s + 1
+    } else {
+        a = a + 10
+    }
+    u : int = a + b
+    x : int = c
+    x = x + 1
+    v : int = x + 1
+    t : int = a * b
+    t = 0
+    w : int = a * b
+    return s + u + v + t + w
+}
+
+main() : int {
+    return f(2, 3, 1)
+}

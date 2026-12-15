@@ -1,0 +1,20 @@
+// EXPECT: 265
+// a * b is computed before the loop and again inside it. Neither a nor b
+// changes in the loop, so the in-loop computation is redundant on both edges
+// into the loop header (entry and back edge) and is removed: one
+// multiplication less per iteration.
+// i + 1 is not: i changes every iteration.
+f(a : int, b : int, n : int) : int {
+    base : int = a * b
+    s : int = 0
+    i : int = 0
+    while (i < n) {
+        s = s + a * b + i
+        i = i + 1
+    }
+    return s + base
+}
+
+main() : int {
+    return f(4, 5, 10)
+}

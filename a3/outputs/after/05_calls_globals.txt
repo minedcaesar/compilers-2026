@@ -1,0 +1,54 @@
+global g: i64 = 0:i64
+set_g(v.0 : i64) -> i64 {
+        block func_exit: {
+                g : i64 = v.0
+                br func_exit
+        }
+        __stack_pointer : i32 = __stack_pointer
+        return 0:i64
+}
+bump() -> i64 {
+        block func_exit: {
+                tmp.5 : i64 = g + 1:i64
+                g : i64 = tmp.5
+                br func_exit
+        }
+        __stack_pointer : i32 = __stack_pointer
+        return 0:i64
+}
+f(a.1 : i64, k.2 : i64) -> i64 {
+        block func_exit: {
+                tmp.7 : i32 = __stack_pointer
+                __stack_pointer : i32 = __stack_pointer
+                tmp.9 : i64 = set_g(a.1)
+                tmp.cse.1 : i64 = g * k.2
+                tmp.10 : i64 = tmp.cse.1
+                tmp.cse.0 : i64 = a.1 * k.2
+                tmp.12 : i64 = tmp.cse.1
+                tmp.13 : i64 = bump()
+                tmp.cse.1 : i64 = g * k.2
+                tmp.16 : i64 = tmp.10 + tmp.cse.0
+                tmp.17 : i64 = tmp.16 + tmp.12
+                tmp.18 : i64 = tmp.17 + tmp.9
+                tmp.19 : i64 = tmp.18 + tmp.13
+                tmp.20 : i64 = tmp.19 + tmp.cse.1
+                tmp.21 : i64 = tmp.20 + tmp.cse.0
+                br func_exit
+        }
+        __stack_pointer : i32 = tmp.7
+        return tmp.21
+}
+main() -> i64 {
+        block func_exit: {
+                tmp.22 : i32 = __stack_pointer
+                __stack_pointer : i32 = __stack_pointer
+                tmp.24 : i64 = f(2:i64, 3:i64)
+                br func_exit
+        }
+        __stack_pointer : i32 = tmp.22
+        return tmp.24
+}
+
+arithmetic instructions: 10
+wtac instructions after optimization (incl. length): 42
+result: 33 (expected 33, ok)
